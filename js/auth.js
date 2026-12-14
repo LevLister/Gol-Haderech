@@ -83,8 +83,7 @@ export function openAuth(mode = "signup", reason = "") {
       ${signup ? `<label class="field">שם מלא<input name="fullName" autocomplete="name" required minlength="2"></label>` : ""}
       <label class="field">מייל<input name="email" type="email" autocomplete="email" required dir="ltr"></label>
       <label class="field">סיסמה<span class="pw"><input name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" required minlength="8" dir="ltr"><button type="button" class="pw-eye" aria-label="הצג סיסמה">👁</button></span>${signup ? `<small>לפחות 8 תווים</small>` : ""}</label>
-      ${signup ? `<label class="field">הקבוצה האהובה (לא חובה)<select name="favoriteTeam"><option value="">—</option>${teamOptions()}</select></label>
-      <label class="toggle small"><input type="checkbox" name="consent"> אשמח לקבל עדכונים על משחקים ומסלולים מעניינים</label>` : ""}
+      ${signup ? `<label class="field">הקבוצה האהובה (לא חובה)<select name="favoriteTeam"><option value="">—</option>${teamOptions()}</select></label>` : ""}
       <div class="auth-msg" id="authMsg" role="alert"></div>
       <button class="btn auth-submit" type="submit">${signup ? "יצירת חשבון" : "התחברות"}</button>
       ${signup ? "" : `<button type="button" class="link-btn" id="forgotBtn">שכחתי סיסמה</button>`}

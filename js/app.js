@@ -9,13 +9,17 @@ import { saveTrip, hasSupabase, logSearch, heError } from "./store.js";
 import { initAuth, requireAuth, getUser } from "./auth.js";
 
 const FIXTURES = await loadFixtures();
-const TODAY = dayNum(new Date().toISOString().slice(0, 10));
+// Local calendar date (not UTC), so the default trip starts on the day the site is opened.
+const localIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const NOW = new Date();
+const TODAY = dayNum(localIso(NOW));
+const DEFAULT_DEP = localIso(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + 4));
 
 const state = {
   step: 1,
   q: {
     destCountry: "ENG", dest: "london",
-    arrIso: "2027-02-18", arrTime: "12:00", depIso: "2027-02-22", depTime: "18:00",
+    arrIso: localIso(NOW), arrTime: "12:00", depIso: DEFAULT_DEP, depTime: "18:00",
     comps: ["PL", "FAC", "UCL", "UEL", "UECL"], favorites: [], onlyFavorites: false,
     teamCountry: "ENG", mode: "public", maxHours: 3, allowDouble: true, allowTransfers: false, transferHours: 4, allowFlights: false,
   },
