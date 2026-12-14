@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>גול הדרך – מתכנן טיולי כדורגל באירופה</title>
+  <meta name="theme-color" content="#1a8444" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img class="brand-logo" src="assets/logo.svg" alt="גול הדרך" /><div><b>גול הדרך</b><small>מתכנן טיולי כדורגל באירופה</small></div></div>
+    <nav class="steps" id="stepsNav"></nav>
+    <div class="auth-area" id="authArea"></div>
+  </header>
+
+  <section class="hero" id="hero">
+    <div class="pitch">
+      <h1>כל המשחקים. כל המעברים. <span class="hl">מסלול אחד מדויק.</span></h1>
+      <p>בוחרים יעד, תאריכים וקבוצות, ומקבלים תוכנית שמשלבת משחקים מליגות ומפעלים שונים, בונה את מסלול הנסיעה בין הערים ומפיקה תיק טיול מסודר לכל יום.</p>
+      <div class="hero-logos" id="heroLogos"></div>
+      <div class="data-badge" id="dataBadge"><span class="live"></span>טוען את לוח המשחקים…</div>
+    </div>
+  </section>
+
+  <main id="app"></main>
+
+  <footer class="foot">
+    גול הדרך · פרויקט גמר – סדנת פיתוח מוצרים טכנולוגיים בבינה מלאכותית, אוניברסיטת בן-גוריון<br>
+    <span id="footData">לוח המשחקים: ליגות, שלב הליגה באירופה וזוגות גביע שכבר הוגרלו – לפי הפרסומים הרשמיים; שלבים שעוד לא הוגרלו מוצגים כשלבים צפויים</span> · זמני נסיעה ותדירויות משוערים · הסמלים שייכים לבעליהם ומוצגים לצורך זיהוי בלבד
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
