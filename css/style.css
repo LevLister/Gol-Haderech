@@ -228,7 +228,10 @@ table.budget tr.total td { font-size: 17px; color: var(--accent); border: 0; fon
 }
 @media (max-width: 900px) { .map-col { position: static; } #map { height: 360px; } }
 @media (max-width: 600px) {
-  .topbar { padding: 8px 14px; } .steps button { padding: 4px 9px; font-size: 13px; } .brand-logo { width: 38px; height: 38px; }
+  .topbar { padding: 6px 12px; gap: 6px 10px; } .brand { font-size: 16px; } .brand small { display: none; } .brand-logo { width: 32px; height: 32px; }
+  .steps { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; } .steps::-webkit-scrollbar { display: none; }
+  .steps button { padding: 4px 10px; font-size: 12.5px; white-space: nowrap; flex: 0 0 auto; }
+  input, select, textarea { font-size: 16px !important; } /* iPhone zooms into fields under 16px */
   main, .hero { padding-left: 14px; padding-right: 14px; }
   .pitch { padding: 24px 20px 20px; } .pitch::before, .pitch::after { display: none; }
   .card { padding: 16px; }
