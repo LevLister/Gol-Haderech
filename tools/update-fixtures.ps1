@@ -32,4 +32,5 @@ $meta | ConvertTo-Json | Set-Content (Join-Path $out "meta.json") -Encoding UTF8
 Write-Host "Saved to $out"
 
 # Domestic cups: drawn ties from Wikipedia (rounds not drawn yet are shown on the site as "stage windows").
-& (Join-Path $PSScriptRoot "cups.ps1") -OutFile (Join-Path $out "CUPS.json")
+# If Wikipedia is unavailable, keep the previous CUPS.json instead of failing the whole update.
+try { & (Join-Path $PSScriptRoot "cups.ps1") -OutFile (Join-Path $out "CUPS.json") } catch { Write-Warning "Cup ties not updated: $_" }

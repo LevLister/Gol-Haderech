@@ -1,0 +1,36 @@
+# Refreshes the 2026/27 fixture lists every day and republishes the site (GitHub Pages rebuilds on push).
+# Can also be run by hand: Actions tab -> "Update fixtures" -> Run workflow.
+name: Update fixtures
+
+on:
+  schedule:
+    - cron: "15 4 * * *"   # every day at 04:15 UTC (06:15 Israel time)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-fixtures
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download latest fixtures and cup ties
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/update-fixtures.ps1
+
+      - name: Commit and push if anything changed
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/feeds
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Daily fixtures update ($(date -u +%Y-%m-%d))"
+          git push
