@@ -78,3 +78,78 @@ end;
 $$;
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
 create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
+
+-- ============================================================
+-- Analytics views (migration analytics_views)
+-- Live summaries over the tables above: they include all past data and update by themselves.
+-- security_invoker keeps RLS in force; API roles have no access, only the project owner
+-- (Table Editor / SQL Editor) sees them.
+-- ============================================================
+create view public.stats_overview with (security_invoker = true) as
+select
+  (select count(*) from public.profiles)                                         as registered_users,
+  (select count(*) from public.searches)                                         as total_searches,
+  (select count(distinct user_id) from public.searches)                          as users_who_searched,
+  (select count(*) from public.trips)                                            as saved_trips,
+  round(100.0 * (select count(*) from public.trips) / nullif((select count(*) from public.searches), 0), 1) as save_rate_pct,
+  (select round(avg(best_plan_matches), 1) from public.searches where best_plan_matches > 0) as avg_matches_per_route,
+  (select round(avg(best_plan_budget_eur)) from public.searches where best_plan_budget_eur > 0) as avg_budget_eur,
+  (select round(avg(end_date - start_date + 1), 1) from public.searches)       as avg_trip_days,
+  (select round(avg(start_date - created_at::date), 0) from public.searches)    as avg_days_planned_ahead,
+  round(100.0 * (select count(*) from public.searches where best_plan_matches = 0) / nullif((select count(*) from public.searches), 0), 1) as no_route_pct;
+
+create view public.stats_top_destinations with (security_invoker = true) as
+select initcap(destination) as destination, dest_country as country,
+       count(*) as searches, count(distinct user_id) as users,
+       round(avg(best_plan_matches), 1) as avg_matches_found,
+       round(avg(end_date - start_date + 1), 1) as avg_trip_days,
+       max(created_at) as last_search
+from public.searches group by 1, 2 order by searches desc;
+
+create view public.stats_popular_teams with (security_invoker = true) as
+select t.name_he as team, t.name_en, t.league, count(*) as times_chosen, count(distinct s.user_id) as users
+from public.searches s
+cross join lateral unnest(s.favorite_teams) as fav(team_id)
+join public.teams t on t.id = fav.team_id
+group by 1, 2, 3 order by times_chosen desc;
+
+create view public.stats_favorite_clubs with (security_invoker = true) as
+select t.name_he as team, t.name_en, t.league, count(*) as fans
+from public.profiles p join public.teams t on t.id = p.favorite_team
+group by 1, 2, 3 order by fans desc;
+
+create view public.stats_competitions with (security_invoker = true) as
+select comp as competition, count(*) as searches_including,
+       round(100.0 * count(*) / nullif((select count(*) from public.searches), 0), 1) as pct_of_searches
+from public.searches s cross join lateral unnest(s.competitions) as c(comp)
+group by 1 order by 2 desc;
+
+create view public.stats_transport with (security_invoker = true) as
+select case transport_mode when 'public' then 'תחבורה ציבורית' when 'car' then 'רכב שכור' else transport_mode end as transport,
+       count(*) as searches,
+       round(100.0 * count(*) / nullif((select count(*) from public.searches), 0), 1) as pct,
+       round(avg(best_plan_matches), 1) as avg_matches_found,
+       round(avg(best_plan_budget_eur)) as avg_budget_eur,
+       round(avg(max_travel_hours), 1) as avg_max_travel_hours
+from public.searches group by transport_mode order by searches desc;
+
+create view public.stats_travel_months with (security_invoker = true) as
+select to_char(date_trunc('month', start_date), 'YYYY-MM') as travel_month,
+       count(*) as searches, count(distinct user_id) as users
+from public.searches group by 1 order by 1;
+
+create view public.stats_daily_activity with (security_invoker = true) as
+with days as (
+  select created_at::date as day from public.profiles
+  union select created_at::date from public.searches
+  union select created_at::date from public.trips
+)
+select d.day,
+       (select count(*) from public.profiles p where p.created_at::date = d.day) as new_users,
+       (select count(*) from public.searches s where s.created_at::date = d.day) as searches,
+       (select count(*) from public.trips t where t.created_at::date = d.day)    as trips_saved
+from days d order by d.day desc;
+
+revoke all on public.stats_overview, public.stats_top_destinations, public.stats_popular_teams,
+  public.stats_favorite_clubs, public.stats_competitions, public.stats_transport,
+  public.stats_travel_months, public.stats_daily_activity from anon, authenticated;
