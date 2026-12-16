@@ -5,7 +5,7 @@ import {
   PROFILES, STATUS_ICON, fmtDate, fmtHours, haversine, dayName,
 } from "./engine.js";
 import { crest, logo } from "./logos.js";
-import { saveTrip, hasSupabase, logSearch, heError } from "./store.js";
+import { saveTrip, hasSupabase, logSearch, logClick, logOutcome, heError } from "./store.js";
 import { initAuth, requireAuth, getUser } from "./auth.js";
 import { teamReport, emptyReport, matchName } from "./diagnose.js";
 
@@ -245,6 +245,7 @@ function step3() {
     const u = await requireAuth("כדי לראות את המסלול צריך חשבון. ההרשמה חינמית ולוקחת חצי דקה, וככה אפשר גם לשמור את הטיול ולחזור אליו.");
     if (!u) return;
     state.forced.clear(); state.excluded.clear(); computePlans();
+    SEARCH_SEQ++;
     logSearch(state.q, state.plans, state.cands.length);
     go(4);
   };
@@ -328,32 +329,43 @@ function stagesHtml(q) {
 
 // ---------- Explanations for missing teams / empty results (logic in diagnose.js) ----------
 let FIX_ACTS = [];
-const fixBtn = (fx) => fx ? `<button class="btn small fix-btn" data-fix="${FIX_ACTS.push(fx.act) - 1}">${fx.label}</button>` : "";
+const fixBtn = (fx, reason, teamId = null) => fx ? `<button class="btn small fix-btn" data-fix="${FIX_ACTS.push({ ...fx.act, reason, teamId }) - 1}">${fx.label}</button>` : "";
+// Log each explanation once per search (re-renders and toggles don't log it again).
+let SEARCH_SEQ = 0;
+const SHOWN = new Set();
+function noteShown(reason, teamId = null) {
+  const key = `${SEARCH_SEQ}|${reason}|${teamId}`;
+  if (SHOWN.has(key)) return;
+  SHOWN.add(key); logOutcome("shown", reason, { teamId });
+}
 
 function teamDiagHtml(q, plan) {
   const rows = teamReport(q, plan, state.cands, FIXTURES, TODAY);
   if (!rows.length) return "";
+  for (const r of rows) for (const g of r.games.length ? r.games : r.next ? [r.next] : []) noteShown(g.code, r.id);
   const base = DEST[q.dest].he;
   return `<div class="card diag no-print"><h2>❓ למה ${rows.map(r => TEAM[r.id].he).join(" ו")} לא במסלול?</h2>
     ${rows.map(r => `<div class="diag-team"><div class="diag-head">${crest(r.id, "crest sm")}<b>${TEAM[r.id].he}</b></div>${
-      r.games.length ? r.games.map(g => `<div class="diag-row"><div class="diag-txt"><b>${fmtDate(g.f.day)} · ${matchName(g.f)}</b> <small>${COMPETITIONS[g.f.comp].name}</small><div class="diag-why">${g.reason}</div></div>${fixBtn(g.fix)}</div>`).join("")
-      : r.next ? `<div class="diag-row"><div class="diag-txt"><b>אין ל${TEAM[r.id].he} משחקים בתאריכים שלך.</b><div class="diag-why">המשחק הקרוב: ${fmtDate(r.next.f.day)} · ${matchName(r.next.f)} · ${r.next.city}${r.next.hours != null ? ` (${fmtHours(r.next.hours)} מ${base})` : ""}</div></div>${fixBtn(r.next.fix)}</div>`
+      r.games.length ? r.games.map(g => `<div class="diag-row"><div class="diag-txt"><b>${fmtDate(g.f.day)} · ${matchName(g.f)}</b> <small>${COMPETITIONS[g.f.comp].name}</small><div class="diag-why">${g.reason}</div></div>${fixBtn(g.fix, g.code, r.id)}</div>`).join("")
+      : r.next ? `<div class="diag-row"><div class="diag-txt"><b>אין ל${TEAM[r.id].he} משחקים בתאריכים שלך.</b><div class="diag-why">המשחק הקרוב: ${fmtDate(r.next.f.day)} · ${matchName(r.next.f)} · ${r.next.city}${r.next.hours != null ? ` (${fmtHours(r.next.hours)} מ${base})` : ""}</div></div>${fixBtn(r.next.fix, r.next.code, r.id)}</div>`
       : `<div class="diag-row"><div class="diag-why">אין ל${TEAM[r.id].he} עוד משחקים בלוח העונה שבאתר.</div></div>`}</div>`).join("")}
   </div>`;
 }
 
 function emptyHtml(q, plan) {
   const e = emptyReport(q, plan, state.cands, FIXTURES, TODAY);
+  if (e) noteShown(e.code);
   return `<div class="card empty"><h2>לא נמצא מסלול 😕</h2>${e
-    ? `<h3>${e.title}</h3><p>${e.text}</p><div class="fix-row">${e.fixes.map(fixBtn).join("")}<button class="btn small ghost" data-go="3">שינוי העדפות</button></div>`
+    ? `<h3>${e.title}</h3><p>${e.text}</p><div class="fix-row">${e.fixes.map(fx => fixBtn(fx, e.code)).join("")}<button class="btn small ghost" data-go="3">שינוי העדפות</button></div>`
     : `<p>אין משחקים מתאימים בחלון הזמן ובמרחק שבחרת.</p><button class="btn" data-go="3">שינוי העדפות</button>`}</div>`;
 }
 
 // Apply a one-click fix to the search and rebuild the routes.
 function applyFix(a) {
   const q = state.q;
-  if (a.t === "force") return toggleMatch(a.id);
-  if (a.t === "step1") return go(1);
+  const logFix = () => logOutcome("fix_clicked", a.reason, { teamId: a.teamId, fixType: a.t, resultMatches: a.t === "step1" ? null : state.plans[state.active]?.path.length ?? 0 });
+  if (a.t === "force") { toggleMatch(a.id); return logFix(); }
+  if (a.t === "step1") { logFix(); return go(1); }
   if (a.t === "comp" && !q.comps.includes(a.comp)) q.comps.push(a.comp);
   if (a.t === "allcomps") q.comps = Object.keys(COMPETITIONS);
   if (a.t === "reach") { q.allowTransfers = true; q.transferHours = Math.max(q.transferHours, a.hours); if (a.flights) q.allowFlights = true; }
@@ -361,6 +373,7 @@ function applyFix(a) {
   state.forced.clear(); state.excluded.clear(); computePlans();
   const fav = state.plans.findIndex(p => p.profile.key === "fav" && p.path.length);
   if (fav >= 0) state.active = fav;
+  logFix();
   render(false);
   toast("החיפוש עודכן והמסלול נבנה מחדש");
 }
@@ -496,7 +509,7 @@ const gPlace = (p) => (p.stadium ? `${p.lat},${p.lng}` : p.key || p.label);
 const gMaps = (from, to, mode) => "https://www.google.com/maps/dir/?api=1&origin=" + encodeURIComponent(gPlace(from))
   + "&destination=" + encodeURIComponent(gPlace(to)) + "&travelmode=" + (mode === "car" ? "driving" : "transit");
 const gFlights = (text) => "https://www.google.com/travel/flights?hl=iw&q=" + encodeURIComponent(text);
-const extLink = (href, label) => `<a class="g-link" href="${href}" target="_blank" rel="noopener">${label}</a>`;
+const extLink = (href, label, kind, target = "", day = null) => `<a class="g-link" href="${href}" target="_blank" rel="noopener" data-lc="${kind}" data-lc-target="${h(target)}"${day != null ? ` data-lc-day="${isoOf(day)}"` : ""}>${label}</a>`;
 
 function goHtml(plan, q) {
   const base = pointOfDest(DEST[q.dest]);
@@ -504,11 +517,11 @@ function goHtml(plan, q) {
   const between = legs.filter(l => l.fromPt.key !== l.toPt.key);
   const local = legs.filter(l => l.fromPt.key === l.toPt.key && l.toPt.stadium);
   const legRow = (l, label) => `<div class="g-row"><span class="ic">${MODE_ICON[l.mode] || "🧭"}</span><span class="g-txt">${label}<small>${fmtDate(l.day)} · ${fmtHours(l.hours)}</small></span>${
-    l.mode === "flight" ? extLink(gFlights(`One way flights from ${l.fromPt.key || l.fromPt.label} to ${l.toPt.key || l.toPt.label} on ${isoOf(l.day)}`), "Google Flights")
-    : extLink(gMaps(l.fromPt, l.toPt, q.mode), "Google Maps")}</div>`;
+    l.mode === "flight" ? extLink(gFlights(`One way flights from ${l.fromPt.key || l.fromPt.label} to ${l.toPt.key || l.toPt.label} on ${isoOf(l.day)}`), "Google Flights", "flight_leg", `${l.fromPt.key} -> ${l.toPt.key}`, l.day)
+    : extLink(gMaps(l.fromPt, l.toPt, q.mode), "Google Maps", l.fromPt.key === l.toPt.key ? "maps_stadium" : "maps_intercity", `${l.fromPt.key} -> ${l.toPt.stadium || l.toPt.key}`, l.day)}</div>`;
   return `<div class="card go-card"><h2>🧭 יוצאים לדרך</h2><p class="sub">קישורים מוכנים לגוגל עם הערים והתאריכים של המסלול.</p>
     <div class="g-row g-main"><span class="ic">✈️</span><span class="g-txt">טיסות: תל אביב ⇄ ${DEST[q.dest].he}<small>⁦${fmtDate(q.arrDay)} – ${fmtDate(q.depDay)}⁩</small></span>
-      ${extLink(gFlights(`Flights to ${base.key} from Tel Aviv on ${q.arrIso} through ${q.depIso}`), "Google Flights")}</div>
+      ${extLink(gFlights(`Flights to ${base.key} from Tel Aviv on ${q.arrIso} through ${q.depIso}`), "Google Flights", "flights", `Tel Aviv -> ${base.key}`)}</div>
     ${between.length ? `<h3>מעברים בין ערים</h3>${between.map(l => legRow(l, `${l.fromPt.label} ← ${l.toPt.label}${l.toPt.stadium ? ` <span class="g-st">(${l.toPt.stadium})</span>` : ""}`)).join("")}` : ""}
     ${local.length ? `<h3>הדרך לאצטדיון</h3>${local.map(l => legRow(l, `🏟️ ${l.toPt.stadium}, ${l.toPt.label}`)).join("")}` : ""}
     ${legs.length ? `<p class="sub g-note">בגוגל מפות בוחרים את שעת היציאה בעצמכם${q.mode === "car" ? "" : " (ברירת המחדל היא \"עכשיו\")"}.</p>` : ""}
@@ -614,6 +627,8 @@ function toast(msg) {
 }
 
 document.addEventListener("click", (e) => {
+  const lc = e.target.closest("[data-lc]");
+  if (lc) { logClick(lc.dataset.lc, state.q.dest, lc.dataset.lcTarget, lc.dataset.lcDay); return; } // the link opens normally
   const fx = e.target.closest("[data-fix]");
   if (fx) { applyFix(FIX_ACTS[+fx.dataset.fix]); return; }
   const tg = e.target.closest("[data-toggle]");

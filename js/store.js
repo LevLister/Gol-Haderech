@@ -72,17 +72,39 @@ const paramsOf = (q) => ({
 });
 
 // Every route request is logged (the product's usage data). Fire-and-forget.
-export async function logSearch(q, plans, candidatesCount) {
+// The id of the latest logged search (a promise, so events logged right after the search wait for it).
+let lastSearchId = Promise.resolve(null);
+export function logSearch(q, plans, candidatesCount) {
+  lastSearchId = (async () => {
+    try {
+      const c = await sb(); if (!c || !(await currentUser())) return null;
+      const best = plans[0];
+      const { data, error } = await c.from("searches").insert({
+        destination: q.dest, dest_country: q.destCountry, start_date: q.arrIso, end_date: q.depIso, transport_mode: q.mode,
+        competitions: q.comps, favorite_teams: q.favorites, max_travel_hours: q.maxHours, allow_transfers: q.allowTransfers,
+        candidates_count: candidatesCount, best_plan_matches: best?.path.length ?? 0, best_plan_budget_eur: best?.budget.total ?? null, params: paramsOf(q),
+      }).select("id").single();
+      if (error) throw error;
+      return data.id;
+    } catch (e) { console.warn("search log failed", e); return null; }
+  })();
+  return lastSearchId;
+}
+
+// Fire-and-forget event logging for the stats tables (signed-in users only).
+async function logEvent(table, row) {
   try {
     const c = await sb(); if (!c || !(await currentUser())) return;
-    const best = plans[0];
-    await c.from("searches").insert({
-      destination: q.dest, dest_country: q.destCountry, start_date: q.arrIso, end_date: q.depIso, transport_mode: q.mode,
-      competitions: q.comps, favorite_teams: q.favorites, max_travel_hours: q.maxHours, allow_transfers: q.allowTransfers,
-      candidates_count: candidatesCount, best_plan_matches: best?.path.length ?? 0, best_plan_budget_eur: best?.budget.total ?? null, params: paramsOf(q),
-    });
-  } catch (e) { console.warn("search log failed", e); }
+    const { error } = await c.from(table).insert({ ...row, search_id: await lastSearchId });
+    if (error) throw error;
+  } catch (e) { console.warn(`${table} log failed`, e); }
 }
+// kind: flights | flight_leg | maps_intercity | maps_stadium | partner
+export const logClick = (kind, destination, target, tripDay) =>
+  logEvent("link_clicks", { kind, destination, target: target || null, trip_day: tripDay || null });
+// event: shown | fix_clicked; reason: see the search_outcomes check constraint.
+export const logOutcome = (event, reason, { teamId = null, fixType = null, resultMatches = null } = {}) =>
+  logEvent("search_outcomes", { event, reason, team_id: teamId, fix_type: fixType, result_matches: resultMatches });
 
 export async function saveTrip(q, plan, title) {
   const c = await sb();

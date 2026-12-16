@@ -18,7 +18,7 @@
 | `js/auth.js` | הרשמה והתחברות (מייל + סיסמה), תפריט משתמש, "הטיולים שלי" |
 | `js/store.js`, `js/config.js` | חיבור ל-Supabase: Auth, תיעוד חיפושים, שמירת טיולים |
 | `tools/cups.ps1` | שולף מוויקיפדיה זוגות גביע שכבר הוגרלו |
-| `supabase/schema.sql` | טבלאות: `profiles`, `searches`, `trips`, `itinerary_blocks`, `teams`, `fixtures` + RLS + טריגר יצירת פרופיל |
+| `supabase/schema.sql` | טבלאות: `profiles`, `searches`, `trips`, `itinerary_blocks`, `teams`, `link_clicks`, `search_outcomes` + RLS, טריגר יצירת פרופיל ו־Views של סטטיסטיקות (`stats_*`) |
 
 ## נתונים
 - **אמיתי:** כל משחקי הליגות ושלב הליגה באירופה (מקור: fixturedownload.com, שמתעדכן לפי הפרסומים הרשמיים).

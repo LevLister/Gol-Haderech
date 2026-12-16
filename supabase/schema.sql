@@ -1,6 +1,7 @@
--- גול הדרך – Supabase schema (applied to project "Lev's Project" as migrations goal_haderech_init + trips_params)
+-- גול הדרך – Supabase schema (project "Lev's Project"; migrations goal_haderech_init, trips_params, analytics_views, link_clicks_search_outcomes)
 -- Users: auth.users (email + password) + public.profiles (created by trigger on sign-up).
--- Usage data: searches (every route request). Product data: trips + itinerary_blocks. Reference: teams, fixtures.
+-- Usage data: searches, link_clicks, search_outcomes. Product data: trips + itinerary_blocks. Reference: teams.
+-- (A fixtures table existed early on but was never used – the site reads fixtures from data/feeds – and was dropped.)
 
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -13,13 +14,6 @@ create table public.teams (
   city text not null, stadium text not null, lat double precision not null, lng double precision not null,
   tier smallint not null default 2, europe text
 );
-create table public.fixtures (
-  id text primary key, competition text not null, home_team text not null, away_team text not null,
-  match_date date not null, kickoff_local text, stage text,
-  date_status text check (date_status in ('final','provisional','tbd')), source text,
-  updated_at timestamptz not null default now()
-);
-create index fixtures_date_idx on public.fixtures (match_date);
 create table public.searches (
   id bigint generated always as identity primary key,
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -51,7 +45,6 @@ create index blocks_trip_idx on public.itinerary_blocks (trip_id);
 
 alter table public.profiles enable row level security;
 alter table public.teams enable row level security;
-alter table public.fixtures enable row level security;
 alter table public.searches enable row level security;
 alter table public.trips enable row level security;
 alter table public.itinerary_blocks enable row level security;
@@ -59,7 +52,6 @@ alter table public.itinerary_blocks enable row level security;
 create policy "own profile read" on public.profiles for select to authenticated using ((select auth.uid()) = id);
 create policy "own profile update" on public.profiles for update to authenticated using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
 create policy "public read teams" on public.teams for select to anon, authenticated using (true);
-create policy "public read fixtures" on public.fixtures for select to anon, authenticated using (true);
 create policy "own searches insert" on public.searches for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy "own searches read" on public.searches for select to authenticated using ((select auth.uid()) = user_id);
 create policy "own trips" on public.trips for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
@@ -153,3 +145,59 @@ from days d order by d.day desc;
 revoke all on public.stats_overview, public.stats_top_destinations, public.stats_popular_teams,
   public.stats_favorite_clubs, public.stats_competitions, public.stats_transport,
   public.stats_travel_months, public.stats_daily_activity from anon, authenticated;
+
+-- ============================================================
+-- Event tables (migration link_clicks_search_outcomes)
+-- Signed-in users may only insert their own rows; only the project owner reads them (stats views).
+-- ============================================================
+create table public.link_clicks (
+  id          bigint generated always as identity primary key,
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  search_id   bigint references public.searches (id) on delete set null,
+  kind        text not null check (kind in ('flights', 'flight_leg', 'maps_intercity', 'maps_stadium', 'partner')),
+  destination text,
+  target      text,
+  trip_day    date,
+  created_at  timestamptz not null default now()
+);
+create index link_clicks_user_idx on public.link_clicks (user_id);
+create index link_clicks_search_idx on public.link_clicks (search_id);
+alter table public.link_clicks enable row level security;
+create policy "own link clicks insert" on public.link_clicks for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+create table public.search_outcomes (
+  id             bigint generated always as identity primary key,
+  user_id        uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  search_id      bigint references public.searches (id) on delete set null,
+  event          text not null check (event in ('shown', 'fix_clicked')),
+  reason         text not null check (reason in ('no_matches', 'wrong_comps', 'too_far', 'timing',
+                                                  'team_comp_not_selected', 'team_too_far', 'team_conflict', 'team_no_games')),
+  team_id        text references public.teams (id),
+  fix_type       text,
+  result_matches integer,
+  created_at     timestamptz not null default now()
+);
+create index search_outcomes_user_idx on public.search_outcomes (user_id);
+create index search_outcomes_search_idx on public.search_outcomes (search_id);
+create index search_outcomes_team_idx on public.search_outcomes (team_id);
+alter table public.search_outcomes enable row level security;
+create policy "own search outcomes insert" on public.search_outcomes for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+create view public.stats_link_clicks with (security_invoker = true) as
+select kind, count(*) as clicks, count(distinct user_id) as users,
+       round(100.0 * count(distinct user_id) / nullif((select count(distinct user_id) from public.searches), 0), 1) as pct_of_searching_users,
+       max(created_at) as last_click
+from public.link_clicks group by kind order by clicks desc;
+
+create view public.stats_search_outcomes with (security_invoker = true) as
+select reason,
+       count(*) filter (where event = 'shown')       as times_shown,
+       count(*) filter (where event = 'fix_clicked') as fixes_clicked,
+       round(100.0 * count(*) filter (where event = 'fix_clicked') / nullif(count(*) filter (where event = 'shown'), 0), 1) as fix_click_rate_pct,
+       round(100.0 * count(*) filter (where event = 'fix_clicked' and result_matches > 0)
+             / nullif(count(*) filter (where event = 'fix_clicked'), 0), 1) as fix_success_pct
+from public.search_outcomes group by reason order by times_shown desc;
+
+revoke all on public.stats_link_clicks, public.stats_search_outcomes from anon, authenticated;
