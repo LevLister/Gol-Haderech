@@ -292,3 +292,16 @@ table.budget tr.total td { font-size: 17px; color: var(--accent); border: 0; fon
 .trip-main small { display: block; color: var(--muted); }
 .trip-act { display: flex; gap: 6px; flex: none; }
 @media (max-width: 600px) { .auth-area .btn.small { padding: 6px 10px; font-size: 13px; } .user-chip span { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+
+/* Explanations: missing favourite teams / empty results, with one-click fixes */
+.diag .diag-team { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 10px 0; background: var(--panel2); }
+.diag-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.diag-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; border-top: 1px dashed var(--line2); }
+.diag-head + .diag-row { border-top: 0; }
+.diag-txt { flex: 1 1 260px; min-width: 0; font-size: 14px; } .diag-txt small { color: var(--muted); }
+.diag-why { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+.fix-btn { margin-inline-start: auto; white-space: nowrap; }
+.fix-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.fix-row .fix-btn { margin-inline-start: 0; }
+.empty h3 { margin: 6px 0 4px; }
+.empty .fix-row { justify-content: center; } .empty h3 { color: var(--ink, #10291b); }

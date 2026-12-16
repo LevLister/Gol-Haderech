@@ -7,6 +7,7 @@ import {
 import { crest, logo } from "./logos.js";
 import { saveTrip, hasSupabase, logSearch, heError } from "./store.js";
 import { initAuth, requireAuth, getUser } from "./auth.js";
+import { teamReport, emptyReport, matchName } from "./diagnose.js";
 
 const FIXTURES = await loadFixtures();
 // Local calendar date (not UTC), so the default trip starts on the day the site is opened.
@@ -325,12 +326,52 @@ function stagesHtml(q) {
   </div>`;
 }
 
+// ---------- Explanations for missing teams / empty results (logic in diagnose.js) ----------
+let FIX_ACTS = [];
+const fixBtn = (fx) => fx ? `<button class="btn small fix-btn" data-fix="${FIX_ACTS.push(fx.act) - 1}">${fx.label}</button>` : "";
+
+function teamDiagHtml(q, plan) {
+  const rows = teamReport(q, plan, state.cands, FIXTURES, TODAY);
+  if (!rows.length) return "";
+  const base = DEST[q.dest].he;
+  return `<div class="card diag no-print"><h2>❓ למה ${rows.map(r => TEAM[r.id].he).join(" ו")} לא במסלול?</h2>
+    ${rows.map(r => `<div class="diag-team"><div class="diag-head">${crest(r.id, "crest sm")}<b>${TEAM[r.id].he}</b></div>${
+      r.games.length ? r.games.map(g => `<div class="diag-row"><div class="diag-txt"><b>${fmtDate(g.f.day)} · ${matchName(g.f)}</b> <small>${COMPETITIONS[g.f.comp].name}</small><div class="diag-why">${g.reason}</div></div>${fixBtn(g.fix)}</div>`).join("")
+      : r.next ? `<div class="diag-row"><div class="diag-txt"><b>אין ל${TEAM[r.id].he} משחקים בתאריכים שלך.</b><div class="diag-why">המשחק הקרוב: ${fmtDate(r.next.f.day)} · ${matchName(r.next.f)} · ${r.next.city}${r.next.hours != null ? ` (${fmtHours(r.next.hours)} מ${base})` : ""}</div></div>${fixBtn(r.next.fix)}</div>`
+      : `<div class="diag-row"><div class="diag-why">אין ל${TEAM[r.id].he} עוד משחקים בלוח העונה שבאתר.</div></div>`}</div>`).join("")}
+  </div>`;
+}
+
+function emptyHtml(q, plan) {
+  const e = emptyReport(q, plan, state.cands, FIXTURES, TODAY);
+  return `<div class="card empty"><h2>לא נמצא מסלול 😕</h2>${e
+    ? `<h3>${e.title}</h3><p>${e.text}</p><div class="fix-row">${e.fixes.map(fixBtn).join("")}<button class="btn small ghost" data-go="3">שינוי העדפות</button></div>`
+    : `<p>אין משחקים מתאימים בחלון הזמן ובמרחק שבחרת.</p><button class="btn" data-go="3">שינוי העדפות</button>`}</div>`;
+}
+
+// Apply a one-click fix to the search and rebuild the routes.
+function applyFix(a) {
+  const q = state.q;
+  if (a.t === "force") return toggleMatch(a.id);
+  if (a.t === "step1") return go(1);
+  if (a.t === "comp" && !q.comps.includes(a.comp)) q.comps.push(a.comp);
+  if (a.t === "allcomps") q.comps = Object.keys(COMPETITIONS);
+  if (a.t === "reach") { q.allowTransfers = true; q.transferHours = Math.max(q.transferHours, a.hours); if (a.flights) q.allowFlights = true; }
+  if (a.t === "dates") { q.arrIso = a.from; q.depIso = a.to; if (a.comp && !q.comps.includes(a.comp)) q.comps.push(a.comp); }
+  state.forced.clear(); state.excluded.clear(); computePlans();
+  const fav = state.plans.findIndex(p => p.profile.key === "fav" && p.path.length);
+  if (fav >= 0) state.active = fav;
+  render(false);
+  toast("החיפוש עודכן והמסלול נבנה מחדש");
+}
+
 function step4() {
   const q = state.q;
   const plan = state.plans[state.active];
   if (!plan) return go(1);
   const dest = DEST[q.dest];
   const finals = plan.path.filter(f => f.status.state === "final").length;
+  FIX_ACTS = [];
 
   app.innerHTML = `
   <div class="plan-tabs">${state.plans.map((p, i) => `
@@ -342,7 +383,7 @@ function step4() {
     </button>`).join("")}
   </div>
 
-  ${!plan.path.length ? `<div class="card empty"><h2>לא נמצא מסלול 😕</h2><p>אין משחקים מתאימים בחלון הזמן ובמרחק שבחרת. נסה להגדיל את זמן הנסיעה, לאפשר מעברים בין ערים, להוסיף מפעלים או להרחיב את התאריכים.</p><button class="btn" data-go="3">שינוי העדפות</button></div>${stagesHtml(q)}` : `
+  ${!plan.path.length ? `${emptyHtml(q, plan)}${teamDiagHtml(q, plan)}${stagesHtml(q)}` : `
 
   <div class="kpis">
     <div class="kpi"><div class="v">${plan.path.length}</div><div class="l">משחקים ב-${plan.nTripDays} ימים</div></div>
@@ -353,6 +394,7 @@ function step4() {
   </div>
 
   <div class="ai-box"><h3>🧭 סיכום המסלול</h3><ul>${insights(plan, q).map(s => `<li>${s}</li>`).join("")}</ul></div>
+  ${teamDiagHtml(q, plan)}
   ${stagesHtml(q)}
 
   <div class="two-col">
@@ -572,6 +614,8 @@ function toast(msg) {
 }
 
 document.addEventListener("click", (e) => {
+  const fx = e.target.closest("[data-fix]");
+  if (fx) { applyFix(FIX_ACTS[+fx.dataset.fix]); return; }
   const tg = e.target.closest("[data-toggle]");
   if (tg) { toggleMatch(tg.dataset.toggle); return; }
   const g = e.target.closest("[data-go]");
