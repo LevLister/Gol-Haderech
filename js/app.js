@@ -463,7 +463,7 @@ function goHtml(plan, q) {
   const local = legs.filter(l => l.fromPt.key === l.toPt.key && l.toPt.stadium);
   const legRow = (l, label) => `<div class="g-row"><span class="ic">${MODE_ICON[l.mode] || "🧭"}</span><span class="g-txt">${label}<small>${fmtDate(l.day)} · ${fmtHours(l.hours)}</small></span>${
     l.mode === "flight" ? extLink(gFlights(`One way flights from ${l.fromPt.key || l.fromPt.label} to ${l.toPt.key || l.toPt.label} on ${isoOf(l.day)}`), "Google Flights")
-    : extLink(gMaps(l.fromPt, l.toPt, q.mode), "בגוגל מפות")}</div>`;
+    : extLink(gMaps(l.fromPt, l.toPt, q.mode), "Google Maps")}</div>`;
   return `<div class="card go-card"><h2>🧭 יוצאים לדרך</h2><p class="sub">קישורים מוכנים לגוגל עם הערים והתאריכים של המסלול.</p>
     <div class="g-row g-main"><span class="ic">✈️</span><span class="g-txt">טיסות: תל אביב ⇄ ${DEST[q.dest].he}<small>⁦${fmtDate(q.arrDay)} – ${fmtDate(q.depDay)}⁩</small></span>
       ${extLink(gFlights(`Flights to ${base.key} from Tel Aviv on ${q.arrIso} through ${q.depIso}`), "Google Flights")}</div>
