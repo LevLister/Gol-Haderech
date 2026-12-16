@@ -13,7 +13,7 @@ const FIXTURES = await loadFixtures();
 const localIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const NOW = new Date();
 const TODAY = dayNum(localIso(NOW));
-const DEFAULT_DEP = localIso(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + 10));
+const DEFAULT_DEP = localIso(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + 9));
 
 const state = {
   step: 1,
