@@ -173,7 +173,11 @@ table.budget tr.total td { font-size: 17px; color: var(--accent); border: 0; fon
 .team .star { position: absolute; top: 4px; left: 6px; }
 
 .tips { margin-top: 16px; } .tips h3 { margin-top: 0; }
-.tip { background: var(--panel2); border: 1px solid var(--line); border-inline-start: 4px solid var(--accent); border-radius: 10px; padding: 9px 12px; margin: 6px 0; font-size: 14.5px; }
+.tip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.tip { display: flex; flex-direction: column; gap: 6px; background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 14px; padding: 12px 14px; box-shadow: 0 2px 8px rgba(16,41,27,.06); }
+.tip.warn { border-top-color: #e0a526; background: #fffbf0; }
+.tip-ic { font-size: 22px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; background: var(--panel2); }
+.tip p { margin: 0; font-size: 14px; line-height: 1.5; }
 .warn-box { background: #fff7e6; border: 1px solid #f3d19c; border-radius: 12px; padding: 12px 14px; margin: 16px 0 4px; font-size: 14.5px; }
 .warn-box ul { margin: 6px 0; padding-inline-start: 18px; }
 

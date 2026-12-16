@@ -13,7 +13,7 @@ const FIXTURES = await loadFixtures();
 const localIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const NOW = new Date();
 const TODAY = dayNum(localIso(NOW));
-const DEFAULT_DEP = localIso(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + 4));
+const DEFAULT_DEP = localIso(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + 10));
 
 const state = {
   step: 1,
@@ -143,7 +143,14 @@ function step1() {
     go(2);
   };
 }
-const tipsHtml = () => `<h3>💡 טיפים לחלון שבחרת</h3>${tipsFor(state.q).map(t => `<div class="tip">${t}</div>`).join("")}`;
+// Tips as cards: the leading emoji becomes the card icon; warnings get a warm accent.
+const tipCard = (t) => {
+  const m = t.match(/^(\S+)\s+([\s\S]*)$/);
+  const icon = m && !/[֐-׿A-Za-z0-9]/.test(m[1]) ? m[1] : "💡";
+  const text = icon === (m && m[1]) ? m[2] : t;
+  return `<div class="tip${icon.startsWith("⚠") || icon.startsWith("❄") ? " warn" : ""}"><span class="tip-ic">${icon}</span><p>${text}</p></div>`;
+};
+const tipsHtml = () => `<h3>💡 טיפים לחלון שבחרת</h3><div class="tip-grid">${tipsFor(state.q).map(tipCard).join("")}</div>`;
 function readDates() {
   for (const k of ["arrIso", "arrTime", "depIso", "depTime"]) { const el = $("#" + k); if (el) state.q[k] = el.value; }
 }
