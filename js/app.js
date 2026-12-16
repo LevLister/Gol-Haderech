@@ -330,7 +330,6 @@ function step4() {
   const plan = state.plans[state.active];
   if (!plan) return go(1);
   const dest = DEST[q.dest];
-  const cmp = plan.path.length ? compareModes(plan.path, q) : null;
   const finals = plan.path.filter(f => f.status.state === "final").length;
 
   app.innerHTML = `
@@ -383,12 +382,7 @@ function step4() {
       <h3>🏨 לינה מומלצת</h3>
       ${plan.hotels.map(x => `<div class="row night"><span class="ic">🛏️</span>${x.city} · ${x.nights} לילות מ${fmtDate(x.from)} · ~€${x.cost}</div>`).join("")}
     </div>
-    <div class="card"><h2>🚆 מול 🚗</h2><p class="sub">אותו מסלול בשני אמצעי התחבורה:</p>
-      ${cmp ? `<div class="cmp">
-        <div class="${q.mode === "public" ? "on" : ""}"><b>🚆 ציבורית</b><br>${fmtHours(cmp.public.hours)} נסיעה<br>€${cmp.public.cost}</div>
-        <div class="${q.mode === "car" ? "on" : ""}"><b>🚗 רכב שכור</b><br>${fmtHours(cmp.car.hours)} נסיעה<br>€${cmp.car.cost}</div>
-      </div><p class="sub" style="margin-top:10px">${cmp.car.cost < cmp.public.cost * 0.85 ? "ברכב זה יוצא זול יותר – משתלם במיוחד לשניים ומעלה שמתחלקים בעלות." : "תחבורה ציבורית משתלמת יותר כאן, ולא צריך לחפש חניה ליד האצטדיון."}</p>` : ""}
-    </div>
+    ${goHtml(plan, q)}
   </div>`}
 
   <div class="card no-print">
@@ -452,6 +446,31 @@ function legHtml(b) {
     <div class="leg-meta">${b.transfer ? '<span class="tr-tag">מעבר ארוך</span> ' : ""}${b.label} · ${fmtHours(b.hours)} · ${b.km} ק"מ · ~€${b.cost}${b.freq ? ` · <span class="freq">🔁 ${b.freq}</span>` : ""}${b.alt ? ` · ${b.alt}` : ""}</div>
     ${b.warn ? `<div class="leg-warn">⚠️ ${b.warn}</div>` : ""}
   </div></div>`;
+}
+
+// ---------- "Hit the road": links to Google Flights / Google Maps (no API key needed) ----------
+// Stadiums go by exact coordinates (names like "Coliseum" are ambiguous); cities go by English name.
+const gPlace = (p) => (p.stadium ? `${p.lat},${p.lng}` : p.key || p.label);
+const gMaps = (from, to, mode) => "https://www.google.com/maps/dir/?api=1&origin=" + encodeURIComponent(gPlace(from))
+  + "&destination=" + encodeURIComponent(gPlace(to)) + "&travelmode=" + (mode === "car" ? "driving" : "transit");
+const gFlights = (text) => "https://www.google.com/travel/flights?hl=iw&q=" + encodeURIComponent(text);
+const extLink = (href, label) => `<a class="g-link" href="${href}" target="_blank" rel="noopener">${label}</a>`;
+
+function goHtml(plan, q) {
+  const base = pointOfDest(DEST[q.dest]);
+  const legs = plan.timeline.filter(b => b.kind === "leg");
+  const between = legs.filter(l => l.fromPt.key !== l.toPt.key);
+  const local = legs.filter(l => l.fromPt.key === l.toPt.key && l.toPt.stadium);
+  const legRow = (l, label) => `<div class="g-row"><span class="ic">${MODE_ICON[l.mode] || "🧭"}</span><span class="g-txt">${label}<small>${fmtDate(l.day)} · ${fmtHours(l.hours)}</small></span>${
+    l.mode === "flight" ? extLink(gFlights(`One way flights from ${l.fromPt.key || l.fromPt.label} to ${l.toPt.key || l.toPt.label} on ${isoOf(l.day)}`), "Google Flights")
+    : extLink(gMaps(l.fromPt, l.toPt, q.mode), "בגוגל מפות")}</div>`;
+  return `<div class="card go-card"><h2>🧭 יוצאים לדרך</h2><p class="sub">קישורים מוכנים לגוגל עם הערים והתאריכים של המסלול.</p>
+    <div class="g-row g-main"><span class="ic">✈️</span><span class="g-txt">טיסות: תל אביב ⇄ ${DEST[q.dest].he}<small>⁦${fmtDate(q.arrDay)} – ${fmtDate(q.depDay)}⁩</small></span>
+      ${extLink(gFlights(`Flights to ${base.key} from Tel Aviv on ${q.arrIso} through ${q.depIso}`), "Google Flights")}</div>
+    ${between.length ? `<h3>מעברים בין ערים</h3>${between.map(l => legRow(l, `${l.fromPt.label} ← ${l.toPt.label}${l.toPt.stadium ? ` <span class="g-st">(${l.toPt.stadium})</span>` : ""}`)).join("")}` : ""}
+    ${local.length ? `<h3>הדרך לאצטדיון</h3>${local.map(l => legRow(l, `🏟️ ${l.toPt.stadium}, ${l.toPt.label}`)).join("")}` : ""}
+    ${legs.length ? `<p class="sub g-note">בגוגל מפות בוחרים את שעת היציאה בעצמכם${q.mode === "car" ? "" : " (ברירת המחדל היא \"עכשיו\")"}.</p>` : ""}
+  </div>`;
 }
 
 function timelineHtml(plan, q) {

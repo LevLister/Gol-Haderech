@@ -140,9 +140,15 @@ table.budget td:last-child { text-align: left; font-weight: 700; }
 table.budget tr.total td { font-size: 17px; color: var(--accent); border: 0; font-weight: 900; }
 .alert { background: #fff7e6; border: 1px solid #f3d19c; border-radius: 12px; padding: 10px 12px; margin: 8px 0; font-size: 14px; }
 .alert b { color: var(--gold); }
-.cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.cmp div { background: var(--panel2); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px; font-size: 14px; }
-.cmp div.on { border-color: var(--accent); background: var(--accent-soft); }
+/* "Hit the road" card: Google Flights / Maps links */
+.go-card h3 { margin: 14px 0 6px; font-size: 15px; }
+.g-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; margin: 6px 0; background: var(--panel2); }
+.g-row.g-main { background: var(--accent-soft); border-color: var(--accent); }
+.g-txt { flex: 1 1 170px; min-width: 0; font-size: 14px; } .g-txt small { display: block; color: var(--muted); font-size: 12.5px; }
+.g-st { color: var(--muted); font-size: 12.5px; }
+.g-link { flex: 0 0 auto; margin-inline-start: auto; background: #fff; border: 1.5px solid var(--accent); color: var(--accent2); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.g-link:hover { background: var(--accent); color: #fff; }
+.g-note { margin: 8px 0 0; font-size: 12.5px; }
 
 .all-list .match { padding: 8px 12px; } .all-list .teams { font-size: 15px; }
 .chosen .match { background: #f0faf2; border-color: var(--line2); }
