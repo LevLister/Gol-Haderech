@@ -135,6 +135,14 @@ function step1() {
   });
   app.querySelectorAll("[data-dest]").forEach(b => b.onclick = () => { readDates(); q.dest = b.dataset.dest; step1(); });
   app.querySelectorAll("input[type=date]").forEach(i => i.onchange = () => { readDates(); $("#tips").innerHTML = tipsHtml(); });
+  // Picking an arrival date moves the return date to the next day; the return date can't be set before arrival.
+  $("#arrIso").addEventListener("change", (e) => {
+    if (!e.target.value) return;
+    const dep = $("#depIso");
+    const next = isoOf(dayNum(e.target.value) + 1);
+    dep.value = dep.max && next > dep.max ? dep.max : next; dep.min = e.target.value;
+    readDates(); $("#tips").innerHTML = tipsHtml();
+  });
   $("#next").onclick = () => {
     readDates();
     const a = dayNum(q.arrIso), d = dayNum(q.depIso);
