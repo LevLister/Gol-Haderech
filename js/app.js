@@ -438,7 +438,8 @@ function step4() {
       ${plan.hotels.map(x => `<div class="row night"><span class="ic">🛏️</span>${x.city} · ${x.nights} לילות מ${fmtDate(x.from)} · ~€${x.cost}</div>`).join("")}
     </div>
     ${goHtml(plan, q)}
-  </div>`}
+  </div>
+  ${partnersHtml(plan, q)}`}
 
   <div class="card no-print">
     <h2>🗓️ כל המשחקים בטווח (${state.cands.length})</h2>
@@ -501,6 +502,34 @@ function legHtml(b) {
     <div class="leg-meta">${b.transfer ? '<span class="tr-tag">מעבר ארוך</span> ' : ""}${b.label} · ${fmtHours(b.hours)} · ${b.km} ק"מ · ~€${b.cost}${b.freq ? ` · <span class="freq">🔁 ${b.freq}</span>` : ""}${b.alt ? ` · ${b.alt}` : ""}</div>
     ${b.warn ? `<div class="leg-warn">⚠️ ${b.warn}</div>` : ""}
   </div></div>`;
+}
+
+// ---------- Booking partners (business model demo: "coming soon", no real booking yet) ----------
+// Logos: Wikimedia Commons; trademarks of their owners, shown for identification only.
+const PARTNER_LOGO = {
+  booking: "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Booking.com_logo.svg/250px-Booking.com_logo.svg.png",
+  omio: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/OMIO_blue.svg/250px-OMIO_blue.svg.png",
+  uefa: "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/UEFA_logo.svg/250px-UEFA_logo.svg.png",
+};
+function partnersHtml(plan, q) {
+  const nights = plan.hotels.reduce((s, x) => s + x.nights, 0);
+  const rides = plan.legs.filter(l => l.fromPt.key !== l.toPt.key).length;
+  const tile = (id, icon, title, what, cta) => `
+    <button class="partner" data-partner="${id}" type="button">
+      <span class="soon">Coming soon</span>
+      <span class="p-icon">${icon}</span><b>${title}</b>
+      <img class="p-logo" src="${PARTNER_LOGO[id]}" alt="" loading="lazy" onerror="this.remove()">
+      <small>${what}</small>
+      <span class="p-cta">${cta}</span>
+    </button>`;
+  return `<div class="card partners no-print"><h2>🧾 סוגרים את הטיול</h2>
+    <p class="sub">בקרוב תוכלו להזמין את כל חלקי הטיול ישירות מגול הדרך, אצל השותפים שלנו.</p>
+    <div class="partner-grid">
+      ${tile("booking", "🏨", "לינה", nights ? `${nights} לילות ב${plan.hotels.map(x => x.city).join(" ו")}` : "מלונות ליד האצטדיונים", "הזמנת מלון")}
+      ${tile("omio", "🚆", "כרטיסי נסיעה", rides ? `${rides} נסיעות בין ערים במסלול` : "רכבות ואוטובוסים בין ערים", "הזמנת כרטיסי רכבת")}
+      ${tile("uefa", "🎟️", "כרטיסים למשחקים", `${plan.path.length} משחקים במסלול`, "הזמנת כרטיסים")}
+    </div>
+  </div>`;
 }
 
 // ---------- "Hit the road": links to Google Flights / Google Maps (no API key needed) ----------
@@ -627,6 +656,8 @@ function toast(msg) {
 }
 
 document.addEventListener("click", (e) => {
+  const pt = e.target.closest("[data-partner]");
+  if (pt) { toast("בקרוב: הזמנה ישירה דרך גול הדרך 🙂"); logClick("partner", state.q.dest, pt.dataset.partner); return; }
   const lc = e.target.closest("[data-lc]");
   if (lc) { logClick(lc.dataset.lc, state.q.dest, lc.dataset.lcTarget, lc.dataset.lcDay); return; } // the link opens normally
   const fx = e.target.closest("[data-fix]");
