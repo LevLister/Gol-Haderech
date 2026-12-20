@@ -657,7 +657,7 @@ function toast(msg) {
 
 document.addEventListener("click", (e) => {
   const pt = e.target.closest("[data-partner]");
-  if (pt) { toast("בקרוב: הזמנה ישירה דרך גול הדרך 🙂"); logClick("partner", state.q.dest, pt.dataset.partner); return; }
+  if (pt) { toast("בקרוב: הזמנה ישירה דרך גול הדרך ⚽"); logClick("partner", state.q.dest, pt.dataset.partner); return; }
   const lc = e.target.closest("[data-lc]");
   if (lc) { logClick(lc.dataset.lc, state.q.dest, lc.dataset.lcTarget, lc.dataset.lcDay); return; } // the link opens normally
   const fx = e.target.closest("[data-fix]");
