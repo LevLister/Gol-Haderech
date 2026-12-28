@@ -99,7 +99,7 @@ async function logEvent(table, row) {
     if (error) throw error;
   } catch (e) { console.warn(`${table} log failed`, e); }
 }
-// kind: flights | flight_leg | maps_intercity | maps_stadium | partner
+// kind: flights | flight_leg | maps_intercity | maps_stadium | partner | expansion (coming-soon leagues)
 export const logClick = (kind, destination, target, tripDay) =>
   logEvent("link_clicks", { kind, destination, target: target || null, trip_day: tripDay || null });
 // event: shown | fix_clicked; reason: see the search_outcomes check constraint.

@@ -1,4 +1,4 @@
--- גול הדרך – Supabase schema (project "Lev's Project"; migrations goal_haderech_init, trips_params, analytics_views, link_clicks_search_outcomes)
+-- גול הדרך – Supabase schema (project "Lev's Project"; migrations goal_haderech_init, trips_params, analytics_views, link_clicks_search_outcomes, expansion_demand)
 -- Users: auth.users (email + password) + public.profiles (created by trigger on sign-up).
 -- Usage data: searches, link_clicks, search_outcomes. Product data: trips + itinerary_blocks. Reference: teams.
 -- (A fixtures table existed early on but was never used – the site reads fixtures from data/feeds – and was dropped.)
@@ -154,7 +154,7 @@ create table public.link_clicks (
   id          bigint generated always as identity primary key,
   user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
   search_id   bigint references public.searches (id) on delete set null,
-  kind        text not null check (kind in ('flights', 'flight_leg', 'maps_intercity', 'maps_stadium', 'partner')),
+  kind        text not null check (kind in ('flights', 'flight_leg', 'maps_intercity', 'maps_stadium', 'partner', 'expansion')),
   destination text,
   target      text,
   trip_day    date,
@@ -201,3 +201,22 @@ select reason,
 from public.search_outcomes group by reason order by times_shown desc;
 
 revoke all on public.stats_link_clicks, public.stats_search_outcomes from anon, authenticated;
+
+-- ============================================================
+-- Expansion demand (migration expansion_demand)
+-- Clicks on "coming soon" leagues in step 1: link_clicks.kind = 'expansion',
+-- target = POR / NED / BEL / SCO, or MORE for "more leagues".
+-- ============================================================
+create view public.stats_expansion_demand with (security_invoker = true) as
+select case target when 'POR' then 'פורטוגל' when 'NED' then 'הולנד' when 'BEL' then 'בלגיה'
+                   when 'SCO' then 'סקוטלנד' when 'MORE' then 'ועוד ליגות' else target end as league_country,
+       count(*) as clicks,
+       count(distinct user_id) as users,
+       round(100.0 * count(distinct user_id) / nullif((select count(*) from public.profiles), 0), 1) as pct_of_registered_users,
+       max(created_at) as last_click
+from public.link_clicks
+where kind = 'expansion'
+group by target
+order by users desc, clicks desc;
+
+revoke all on public.stats_expansion_demand from anon, authenticated;

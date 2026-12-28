@@ -110,6 +110,7 @@ function step1() {
     <h2>לאן טסים ומתי?</h2>
     <p class="sub">בחר את עיר הבסיס (בדרך כלל עיר הנחיתה) ואת חלון הזמן, מרגע ההגעה ועד היציאה.</p>
     <div class="tabs">${Object.entries(COUNTRIES).map(([k, c]) => `<button class="${k === q.destCountry ? "on" : ""}" data-country="${k}">${flag(k)}${c.name}</button>`).join("")}</div>
+    ${soonCountriesHtml()}
     <div class="dest-grid">${dests.map(d => {
       const near = TEAMS.filter(t => haversine(d, t) < 120);
       return `<button class="opt ${d.id === q.dest ? "on" : ""}" data-dest="${d.id}"><b>${d.he}</b><small>${near.length} מועדונים ברדיוס 120 ק"מ</small><span class="mini-crests">${near.slice(0, 7).map(t => crest(t.id, "crest xs")).join("")}</span></button>`;
@@ -684,9 +685,29 @@ function stageHe(s) {
   return m[s] || s;
 }
 
+// Leagues we plan to add next (shown as "coming soon" in step 1). Logos: Wikipedia / Wikimedia Commons.
+const WM = "https://thumb.wikimedia.org/wikipedia/";
+const SOON_COUNTRIES = [
+  { id: "POR", name: "פורטוגל", league: "ליגה פורטוגל", logo: WM + "commons/thumb/d/d5/Liga_Portugal_Betclic_logo.svg/120px-Liga_Portugal_Betclic_logo.svg.png" },
+  { id: "NED", name: "הולנד", league: "ארדיביזי", logo: WM + "commons/thumb/8/81/VriendenLoterij_Eredivisie_Logo.png/120px-VriendenLoterij_Eredivisie_Logo.png" },
+  { id: "BEL", name: "בלגיה", league: "הליגה הבלגית", logo: WM + "commons/thumb/8/8e/Jupilier_Pro_League_%28black%29.png/120px-Jupilier_Pro_League_%28black%29.png" },
+  { id: "SCO", name: "סקוטלנד", league: "הפרמיירשיפ הסקוטית", logo: WM + "en/thumb/e/ea/Scottish_Premiership_logo.svg/120px-Scottish_Premiership_logo.svg.png" },
+];
+function soonCountriesHtml() {
+  return `<div class="soon-row"><span class="soon-label">🔜 בקרוב:</span>${SOON_COUNTRIES.map(c =>
+    `<button type="button" class="soon-country" data-soon="${c.name}" data-soon-id="${c.id}" title="${c.league}"><span class="logo-pill"><img class="crest sm" src="${c.logo}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></span>${c.name}<span class="soon-tag">בקרוב</span></button>`).join("")}
+    <button type="button" class="soon-country soon-more" data-soon-more>➕ ועוד ליגות באירופה בהמשך</button></div>`;
+}
+document.addEventListener("click", (e) => {
+  const s = e.target.closest("[data-soon]");
+  if (s) { toast(`${s.dataset.soon} בדרך! אנחנו מרחיבים את גול הדרך לעוד ליגות באירופה ⚽`); logClick("expansion", state.q.dest, s.dataset.soonId); }
+  if (e.target.closest("[data-soon-more]")) { toast("גול הדרך מתרחב בהדרגה לעוד מדינות וליגות ברחבי אירופה ⚽"); logClick("expansion", state.q.dest, "MORE"); }
+});
+
 // Hero competition logos
 $("#heroLogos").innerHTML = ["PL", "LL", "BL", "SA", "L1", "UCL", "UEL", "UECL"].map(id => `<span class="hero-logo" title="${COMPETITIONS[id].name}"><img src="${logo(id)}" alt="${COMPETITIONS[id].name}"></span>`).join("")
-  + `<span class="hero-more">+ גביעים מקומיים</span>`;
+  + `<span class="hero-more">+ גביעים מקומיים</span>`
+  + `<span class="hero-soon">🔜 בקרוב: עוד ליגות באירופה</span>`;
 
 // Data freshness badge
 {
